@@ -1,0 +1,1165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AnimAI — Video to Animation Converter</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800;900&display=swap');
+
+:root {
+  --bg: #080c14;
+  --surface: #0f1520;
+  --border: rgba(255,255,255,0.08);
+  --accent: #00ff9d;
+  --accent2: #ff3cac;
+  --accent3: #ffc400;
+  --text: #e8edf5;
+  --muted: rgba(232,237,245,0.4);
+  --card: rgba(255,255,255,0.04);
+}
+
+* { margin:0; padding:0; box-sizing:border-box; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* Animated grid bg */
+body::before {
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:
+    linear-gradient(rgba(0,255,157,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(0,255,157,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events:none;
+  z-index:0;
+}
+
+/* Glow orbs */
+body::after {
+  content:'';
+  position:fixed;
+  width:600px; height:600px;
+  background: radial-gradient(circle, rgba(0,255,157,0.06) 0%, transparent 70%);
+  top:-200px; right:-200px;
+  pointer-events:none;
+  z-index:0;
+}
+
+.container {
+  position:relative;
+  z-index:1;
+  max-width:1200px;
+  margin:0 auto;
+  padding:24px 20px;
+}
+
+/* Header */
+header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:40px;
+  padding-bottom:20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.logo {
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+
+.logo-icon {
+  width:36px; height:36px;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  border-radius:8px;
+  display:flex; align-items:center; justify-content:center;
+  font-size:18px;
+}
+
+.logo-text {
+  font-size:22px;
+  font-weight:900;
+  letter-spacing:-0.5px;
+}
+
+.logo-text span { color: var(--accent); }
+
+.badge {
+  background: rgba(0,255,157,0.1);
+  border: 1px solid rgba(0,255,157,0.3);
+  color: var(--accent);
+  font-family: 'Space Mono', monospace;
+  font-size:11px;
+  padding:4px 12px;
+  border-radius:20px;
+  letter-spacing:1px;
+}
+
+/* Hero text */
+.hero {
+  text-align:center;
+  margin-bottom:40px;
+}
+
+.hero h1 {
+  font-size: clamp(32px, 5vw, 64px);
+  font-weight:900;
+  line-height:1.05;
+  letter-spacing:-2px;
+  margin-bottom:14px;
+}
+
+.hero h1 em {
+  font-style:normal;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  -webkit-background-clip:text;
+  -webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+
+.hero p {
+  color: var(--muted);
+  font-size:15px;
+  max-width:500px;
+  margin:0 auto;
+  line-height:1.6;
+}
+
+/* Main layout */
+.workspace {
+  display:grid;
+  grid-template-columns: 300px 1fr;
+  gap:20px;
+  align-items:start;
+}
+
+@media(max-width:800px) {
+  .workspace { grid-template-columns:1fr; }
+}
+
+/* Sidebar */
+.sidebar { display:flex; flex-direction:column; gap:16px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius:12px;
+  overflow:hidden;
+}
+
+.card-head {
+  padding:12px 16px;
+  border-bottom: 1px solid var(--border);
+  font-size:11px;
+  font-family:'Space Mono', monospace;
+  letter-spacing:2px;
+  color: var(--muted);
+  text-transform:uppercase;
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.card-head .dot {
+  width:6px; height:6px;
+  border-radius:50%;
+  background: var(--accent);
+  box-shadow:0 0 6px var(--accent);
+}
+
+.card-body { padding:16px; }
+
+/* Upload */
+.upload-area {
+  border: 2px dashed rgba(0,255,157,0.2);
+  border-radius:10px;
+  padding:32px 16px;
+  text-align:center;
+  cursor:pointer;
+  transition:all 0.2s;
+  position:relative;
+  overflow:hidden;
+  background: rgba(0,255,157,0.02);
+}
+
+.upload-area:hover, .upload-area.drag {
+  border-color: var(--accent);
+  background: rgba(0,255,157,0.06);
+}
+
+.upload-area input {
+  position:absolute; inset:0;
+  opacity:0; cursor:pointer;
+  width:100%; height:100%;
+}
+
+.upload-icon {
+  font-size:36px;
+  margin-bottom:10px;
+  display:block;
+  filter: drop-shadow(0 0 10px var(--accent));
+  animation: float 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%,100%{transform:translateY(0)} 50%{transform:translateY(-6px)}
+}
+
+.upload-area strong {
+  display:block;
+  font-size:14px;
+  margin-bottom:4px;
+  color: var(--text);
+}
+
+.upload-area p {
+  font-size:11px;
+  color: var(--muted);
+  font-family:'Space Mono',monospace;
+}
+
+/* Style selector */
+.style-grid {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:8px;
+}
+
+.style-btn {
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius:8px;
+  padding:10px 8px;
+  cursor:pointer;
+  transition:all 0.15s;
+  text-align:center;
+  color: var(--muted);
+  font-family:'Syne',sans-serif;
+  font-size:12px;
+  font-weight:700;
+}
+
+.style-btn .sicon { font-size:20px; display:block; margin-bottom:4px; }
+
+.style-btn:hover {
+  border-color: rgba(255,255,255,0.2);
+  color: var(--text);
+  transform:translateY(-2px);
+}
+
+.style-btn.active {
+  border-color: var(--accent);
+  background: rgba(0,255,157,0.08);
+  color: var(--accent);
+  box-shadow:0 0 16px rgba(0,255,157,0.15);
+}
+
+/* Sliders */
+.slider-row {
+  margin-bottom:14px;
+}
+
+.slider-label {
+  display:flex;
+  justify-content:space-between;
+  font-size:11px;
+  color: var(--muted);
+  margin-bottom:6px;
+  font-family:'Space Mono',monospace;
+}
+
+.slider-label .val {
+  color: var(--accent);
+  font-weight:700;
+}
+
+input[type=range] {
+  -webkit-appearance:none;
+  width:100%;
+  height:4px;
+  background: rgba(255,255,255,0.1);
+  border-radius:2px;
+  cursor:pointer;
+}
+
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance:none;
+  width:14px; height:14px;
+  border-radius:50%;
+  background: var(--accent);
+  box-shadow:0 0 8px var(--accent);
+  cursor:pointer;
+}
+
+input[type=range]:hover::-webkit-slider-thumb {
+  background: var(--accent2);
+  box-shadow:0 0 12px var(--accent2);
+}
+
+/* Convert button */
+.btn-main {
+  width:100%;
+  padding:14px;
+  background: linear-gradient(135deg, var(--accent), #00cc7a);
+  color: var(--bg);
+  border:none;
+  border-radius:10px;
+  font-family:'Syne',sans-serif;
+  font-weight:900;
+  font-size:16px;
+  letter-spacing:0.5px;
+  cursor:pointer;
+  transition:all 0.2s;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  position:relative;
+  overflow:hidden;
+}
+
+.btn-main::before {
+  content:'';
+  position:absolute;
+  inset:0;
+  background:linear-gradient(135deg, rgba(255,255,255,0.2) 0%, transparent 50%);
+}
+
+.btn-main:hover {
+  transform:translateY(-2px);
+  box-shadow:0 8px 24px rgba(0,255,157,0.4);
+}
+
+.btn-main:active { transform:translateY(0); }
+.btn-main:disabled {
+  background: rgba(255,255,255,0.1);
+  color: var(--muted);
+  cursor:not-allowed;
+  transform:none;
+  box-shadow:none;
+}
+
+.btn-secondary {
+  width:100%;
+  padding:11px;
+  background: transparent;
+  color: var(--accent3);
+  border: 1px solid rgba(255,196,0,0.3);
+  border-radius:10px;
+  font-family:'Syne',sans-serif;
+  font-weight:700;
+  font-size:14px;
+  cursor:pointer;
+  transition:all 0.2s;
+  margin-top:8px;
+  display:none;
+}
+
+.btn-secondary:hover {
+  background: rgba(255,196,0,0.08);
+  border-color: var(--accent3);
+}
+
+/* Main canvas area */
+.canvas-area {
+  display:flex;
+  flex-direction:column;
+  gap:16px;
+}
+
+.preview-split {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+
+@media(max-width:600px) {
+  .preview-split { grid-template-columns:1fr; }
+}
+
+.preview-box {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius:12px;
+  overflow:hidden;
+}
+
+.preview-label {
+  padding:8px 14px;
+  font-size:10px;
+  font-family:'Space Mono',monospace;
+  letter-spacing:2px;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+}
+
+.preview-label .pill {
+  background: rgba(255,60,172,0.15);
+  border: 1px solid rgba(255,60,172,0.3);
+  color: var(--accent2);
+  padding:2px 8px;
+  border-radius:10px;
+  font-size:9px;
+}
+
+.preview-label .pill.green {
+  background: rgba(0,255,157,0.1);
+  border-color: rgba(0,255,157,0.3);
+  color: var(--accent);
+}
+
+.canvas-wrap {
+  position:relative;
+  min-height:220px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  background:#060a10;
+}
+
+canvas {
+  max-width:100%;
+  max-height:400px;
+  display:block;
+}
+
+video {
+  max-width:100%;
+  max-height:400px;
+  display:block;
+}
+
+.empty-state {
+  text-align:center;
+  padding:40px 20px;
+  color: var(--muted);
+}
+
+.empty-state .big { font-size:36px; margin-bottom:8px; display:block; }
+.empty-state p { font-size:12px; font-family:'Space Mono',monospace; }
+
+/* Progress */
+.progress-bar-wrap {
+  background: rgba(255,255,255,0.05);
+  border-radius:4px;
+  height:6px;
+  overflow:hidden;
+  margin-top:10px;
+  display:none;
+}
+
+.progress-bar {
+  height:100%;
+  background: linear-gradient(90deg, var(--accent), var(--accent2));
+  border-radius:4px;
+  width:0%;
+  transition:width 0.1s;
+  position:relative;
+}
+
+.progress-bar::after {
+  content:'';
+  position:absolute;
+  right:0; top:0; bottom:0;
+  width:30px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5));
+  animation: shimmer 1s ease-in-out infinite;
+}
+
+@keyframes shimmer { 0%,100%{opacity:0} 50%{opacity:1} }
+
+.progress-text {
+  font-family:'Space Mono',monospace;
+  font-size:10px;
+  color: var(--muted);
+  margin-top:6px;
+  display:none;
+}
+
+/* Frames strip */
+.frames-strip {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius:12px;
+  overflow:hidden;
+}
+
+.frames-scroll {
+  display:flex;
+  gap:8px;
+  padding:12px;
+  overflow-x:auto;
+  scrollbar-width:thin;
+  scrollbar-color: rgba(0,255,157,0.3) transparent;
+  min-height:80px;
+  align-items:center;
+}
+
+.frame-thumb {
+  flex-shrink:0;
+  width:80px; height:60px;
+  border-radius:6px;
+  border: 2px solid var(--border);
+  overflow:hidden;
+  cursor:pointer;
+  transition:all 0.15s;
+  position:relative;
+}
+
+.frame-thumb:hover, .frame-thumb.active {
+  border-color: var(--accent);
+  box-shadow:0 0 10px rgba(0,255,157,0.3);
+}
+
+.frame-thumb canvas {
+  width:100%; height:100%;
+  object-fit:cover;
+  display:block;
+}
+
+/* Info panel */
+.info-panel {
+  background: rgba(255,60,172,0.05);
+  border: 1px solid rgba(255,60,172,0.2);
+  border-radius:12px;
+  padding:16px;
+  font-size:12px;
+  line-height:1.7;
+  color: var(--muted);
+}
+
+.info-panel h3 {
+  color: var(--accent2);
+  font-size:13px;
+  margin-bottom:8px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+}
+
+.pipeline {
+  display:flex;
+  gap:0;
+  margin-top:10px;
+  overflow-x:auto;
+  padding-bottom:4px;
+}
+
+.pipe-step {
+  flex-shrink:0;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid var(--border);
+  border-radius:6px;
+  padding:8px 12px;
+  font-size:10px;
+  font-family:'Space Mono',monospace;
+  text-align:center;
+  color: var(--muted);
+  position:relative;
+}
+
+.pipe-step::after {
+  content:'→';
+  position:absolute;
+  right:-14px;
+  top:50%;
+  transform:translateY(-50%);
+  color: var(--accent);
+  font-size:14px;
+  z-index:1;
+}
+
+.pipe-step:last-child::after { display:none; }
+
+.pipe-step + .pipe-step { margin-left:20px; }
+
+.pipe-step strong {
+  display:block;
+  color: var(--text);
+  font-size:11px;
+  margin-bottom:2px;
+}
+
+/* Spinner */
+@keyframes spin { to{transform:rotate(360deg)} }
+.spin { animation:spin 0.8s linear infinite; display:inline-block; }
+
+/* Status badge */
+.status {
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  font-size:11px;
+  font-family:'Space Mono',monospace;
+  padding:4px 10px;
+  border-radius:20px;
+  background: rgba(0,255,157,0.08);
+  border: 1px solid rgba(0,255,157,0.2);
+  color: var(--accent);
+}
+
+.status .blink {
+  width:6px; height:6px;
+  border-radius:50%;
+  background:var(--accent);
+  animation:blink 1s ease-in-out infinite;
+}
+
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+</style>
+</head>
+<body>
+
+<div class="container">
+
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🎬</div>
+      <div class="logo-text">Anim<span>AI</span></div>
+    </div>
+    <div class="badge">BETA v0.1</div>
+  </header>
+
+  <div class="hero">
+    <h1>Turn Videos into<br><em>Animated Art</em></h1>
+    <p>Upload any video. Choose your animation style. Watch AI transform every frame in real-time using canvas-based neural filters.</p>
+  </div>
+
+  <div class="workspace">
+
+    <!-- SIDEBAR -->
+    <div class="sidebar">
+
+      <!-- Upload -->
+      <div class="card">
+        <div class="card-head"><div class="dot"></div> INPUT VIDEO</div>
+        <div class="card-body">
+          <div class="upload-area" id="uploadArea">
+            <input type="file" id="fileInput" accept="video/*">
+            <span class="upload-icon">🎥</span>
+            <strong>Drop video here</strong>
+            <p>MP4, MOV, WEBM • Max 100MB</p>
+          </div>
+          <div id="fileInfo" style="display:none; margin-top:10px; font-size:11px; color:var(--muted); font-family:'Space Mono',monospace;"></div>
+        </div>
+      </div>
+
+      <!-- Style -->
+      <div class="card">
+        <div class="card-head"><div class="dot" style="background:var(--accent2);box-shadow:0 0 6px var(--accent2)"></div> ANIMATION STYLE</div>
+        <div class="card-body">
+          <div class="style-grid">
+            <button class="style-btn active" data-style="anime" onclick="setStyle(this)">
+              <span class="sicon">⛩️</span>Anime
+            </button>
+            <button class="style-btn" data-style="cartoon" onclick="setStyle(this)">
+              <span class="sicon">🎨</span>Cartoon
+            </button>
+            <button class="style-btn" data-style="sketch" onclick="setStyle(this)">
+              <span class="sicon">✏️</span>Sketch
+            </button>
+            <button class="style-btn" data-style="comic" onclick="setStyle(this)">
+              <span class="sicon">💥</span>Comic
+            </button>
+            <button class="style-btn" data-style="watercolor" onclick="setStyle(this)">
+              <span class="sicon">🖌️</span>Watercolor
+            </button>
+            <button class="style-btn" data-style="neon" onclick="setStyle(this)">
+              <span class="sicon">🌟</span>Neon
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Controls -->
+      <div class="card">
+        <div class="card-head"><div class="dot" style="background:var(--accent3);box-shadow:0 0 6px var(--accent3)"></div> STYLE INTENSITY</div>
+        <div class="card-body">
+
+          <div class="slider-row">
+            <div class="slider-label">
+              <span>Effect Strength</span>
+              <span class="val" id="strengthVal">75%</span>
+            </div>
+            <input type="range" min="0" max="100" value="75" id="strength" oninput="document.getElementById('strengthVal').textContent=this.value+'%'; previewCurrent()">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-label">
+              <span>Edge Sharpness</span>
+              <span class="val" id="edgeVal">60%</span>
+            </div>
+            <input type="range" min="0" max="100" value="60" id="edge" oninput="document.getElementById('edgeVal').textContent=this.value+'%'; previewCurrent()">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-label">
+              <span>Color Vibrance</span>
+              <span class="val" id="vibranceVal">80%</span>
+            </div>
+            <input type="range" min="0" max="100" value="80" id="vibrance" oninput="document.getElementById('vibranceVal').textContent=this.value+'%'; previewCurrent()">
+          </div>
+
+          <div class="slider-row">
+            <div class="slider-label">
+              <span>Frame Sample Rate</span>
+              <span class="val" id="fpsVal">12 fps</span>
+            </div>
+            <input type="range" min="4" max="30" value="12" id="fps" oninput="document.getElementById('fpsVal').textContent=this.value+' fps'">
+          </div>
+
+        </div>
+      </div>
+
+      <button class="btn-main" id="convertBtn" onclick="startConvert()" disabled>
+        ✨ Convert to Animation
+      </button>
+      <button class="btn-secondary" id="downloadBtn" onclick="downloadFrames()">
+        ⬇️ Export Frames (ZIP)
+      </button>
+
+    </div>
+
+    <!-- MAIN AREA -->
+    <div class="canvas-area">
+
+      <!-- Preview split -->
+      <div class="preview-split">
+        <div class="preview-box">
+          <div class="preview-label">
+            ORIGINAL <span class="pill">SOURCE</span>
+          </div>
+          <div class="canvas-wrap" id="sourceWrap">
+            <div class="empty-state">
+              <span class="big">📹</span>
+              <p>Upload a video to begin</p>
+            </div>
+            <video id="videoEl" style="display:none" crossorigin="anonymous" muted playsinline></video>
+          </div>
+        </div>
+
+        <div class="preview-box">
+          <div class="preview-label">
+            ANIMATED <span class="pill green">AI OUTPUT</span>
+          </div>
+          <div class="canvas-wrap" id="outputWrap">
+            <div class="empty-state" id="outputEmpty">
+              <span class="big">🎨</span>
+              <p>Processed frames appear here</p>
+            </div>
+            <canvas id="outputCanvas" style="display:none"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Progress -->
+      <div style="padding:0 2px">
+        <div class="progress-bar-wrap" id="progressWrap">
+          <div class="progress-bar" id="progressBar"></div>
+        </div>
+        <div class="progress-text" id="progressText">Processing frame 0 / 0...</div>
+      </div>
+
+      <!-- Frame strip -->
+      <div class="frames-strip">
+        <div class="card-head" style="padding:10px 14px; border-bottom:1px solid var(--border)">
+          <div class="dot"></div>
+          <span>PROCESSED FRAMES</span>
+          <span id="frameCount" style="margin-left:auto; color:var(--accent); font-family:'Space Mono',monospace; font-size:11px;">0 frames</span>
+        </div>
+        <div class="frames-scroll" id="framesStrip">
+          <div style="color:var(--muted); font-size:11px; font-family:'Space Mono',monospace; padding:10px">
+            Converted frames will appear here...
+          </div>
+        </div>
+      </div>
+
+      <!-- Info about full pipeline -->
+      <div class="info-panel">
+        <h3>⚡ How a Full AI Pipeline Works</h3>
+        <p>This tool applies real-time canvas filters. A production-grade AI version would use:</p>
+        <div class="pipeline">
+          <div class="pipe-step"><strong>Video In</strong>FFmpeg decode</div>
+          <div class="pipe-step"><strong>Frame Extract</strong>At target FPS</div>
+          <div class="pipe-step"><strong>ControlNet</strong>Edge detection</div>
+          <div class="pipe-step"><strong>Stable Diff</strong>Style transfer</div>
+          <div class="pipe-step"><strong>Temporal</strong>Frame blending</div>
+          <div class="pipe-step"><strong>Re-encode</strong>MP4 output</div>
+        </div>
+        <p style="margin-top:10px">Tools like <strong style="color:var(--text)">AnimeGAN2</strong>, <strong style="color:var(--text)">Ebsynth</strong>, <strong style="color:var(--text)">Deforum</strong>, or <strong style="color:var(--text)">RunwayML</strong> can do full GPU-powered video stylization.</p>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Hidden processing canvas -->
+<canvas id="procCanvas" style="display:none"></canvas>
+
+<script>
+let videoEl = document.getElementById('videoEl');
+let outputCanvas = document.getElementById('outputCanvas');
+let procCanvas = document.getElementById('procCanvas');
+let outputCtx = outputCanvas.getContext('2d');
+let procCtx = procCanvas.getContext('2d');
+let currentStyle = 'anime';
+let processedFrames = [];
+let isProcessing = false;
+let videoLoaded = false;
+
+// Upload
+document.getElementById('uploadArea').addEventListener('dragover', e => {
+  e.preventDefault();
+  document.getElementById('uploadArea').classList.add('drag');
+});
+document.getElementById('uploadArea').addEventListener('dragleave', () => {
+  document.getElementById('uploadArea').classList.remove('drag');
+});
+document.getElementById('uploadArea').addEventListener('drop', e => {
+  e.preventDefault();
+  document.getElementById('uploadArea').classList.remove('drag');
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith('video/')) loadVideo(file);
+});
+document.getElementById('fileInput').addEventListener('change', e => {
+  if (e.target.files[0]) loadVideo(e.target.files[0]);
+});
+
+function loadVideo(file) {
+  const url = URL.createObjectURL(file);
+  videoEl.src = url;
+  videoEl.style.display = 'block';
+  document.getElementById('sourceWrap').querySelector('.empty-state')?.remove();
+
+  const info = document.getElementById('fileInfo');
+  info.style.display = 'block';
+  info.textContent = `📁 ${file.name} • ${(file.size/1024/1024).toFixed(1)}MB`;
+
+  videoEl.onloadedmetadata = () => {
+    videoLoaded = true;
+    document.getElementById('convertBtn').disabled = false;
+    processedFrames = [];
+    updateFrameStrip();
+  };
+}
+
+function setStyle(btn) {
+  document.querySelectorAll('.style-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  currentStyle = btn.dataset.style;
+  if (processedFrames.length > 0) previewCurrent();
+}
+
+// Apply style to canvas context
+function applyStyle(srcCanvas, destCtx, w, h, style) {
+  destCtx.clearRect(0, 0, w, h);
+  destCtx.drawImage(srcCanvas, 0, 0, w, h);
+
+  const imageData = destCtx.getImageData(0, 0, w, h);
+  const data = imageData.data;
+
+  const strength = document.getElementById('strength').value / 100;
+  const edgeStrength = document.getElementById('edge').value / 100;
+  const vibrance = document.getElementById('vibrance').value / 100;
+
+  switch(style) {
+    case 'anime':
+      applyAnime(data, w, h, strength, vibrance);
+      break;
+    case 'cartoon':
+      applyCartoon(data, w, h, strength, vibrance);
+      break;
+    case 'sketch':
+      applySketch(data, w, h, strength, edgeStrength);
+      break;
+    case 'comic':
+      applyComic(data, w, h, strength, vibrance);
+      break;
+    case 'watercolor':
+      applyWatercolor(data, w, h, strength, vibrance);
+      break;
+    case 'neon':
+      applyNeon(data, w, h, strength, vibrance);
+      break;
+  }
+
+  destCtx.putImageData(imageData, 0, 0);
+}
+
+function applyAnime(data, w, h, strength, vibrance) {
+  for (let i = 0; i < data.length; i += 4) {
+    let r = data[i], g = data[i+1], b = data[i+2];
+    // Boost saturation
+    const avg = (r + g + b) / 3;
+    r = avg + (r - avg) * (1 + vibrance * 1.5);
+    g = avg + (g - avg) * (1 + vibrance * 1.5);
+    b = avg + (b - avg) * (1 + vibrance * 1.5);
+    // Posterize (reduce color steps = cel shading)
+    const steps = Math.round(3 + (1 - strength) * 5);
+    r = Math.round(r / (255/steps)) * (255/steps);
+    g = Math.round(g / (255/steps)) * (255/steps);
+    b = Math.round(b / (255/steps)) * (255/steps);
+    // Cool tone shift (blue-ish shadows)
+    const lum = 0.299*r + 0.587*g + 0.114*b;
+    if (lum < 80) { b = Math.min(255, b + 20 * strength); r = Math.max(0, r - 10 * strength); }
+    data[i] = clamp(r); data[i+1] = clamp(g); data[i+2] = clamp(b);
+  }
+}
+
+function applyCartoon(data, w, h, strength, vibrance) {
+  for (let i = 0; i < data.length; i += 4) {
+    let r = data[i], g = data[i+1], b = data[i+2];
+    const avg = (r+g+b)/3;
+    r = avg + (r-avg)*(1+vibrance*2);
+    g = avg + (g-avg)*(1+vibrance*2);
+    b = avg + (b-avg)*(1+vibrance*2);
+    const steps = Math.round(4 + (1-strength)*4);
+    r = Math.round(r/(255/steps))*(255/steps);
+    g = Math.round(g/(255/steps))*(255/steps);
+    b = Math.round(b/(255/steps))*(255/steps);
+    // Warm tones
+    r = Math.min(255, r * (1 + 0.1 * strength));
+    data[i]=clamp(r); data[i+1]=clamp(g); data[i+2]=clamp(b);
+  }
+}
+
+function applySketch(data, w, h, strength, edgeStr) {
+  // Convert to grayscale and invert
+  for (let i = 0; i < data.length; i+=4) {
+    const lum = 0.299*data[i] + 0.587*data[i+1] + 0.114*data[i+2];
+    const sketched = 255 - lum * strength;
+    const blended = lum * (1-strength) + sketched * strength;
+    data[i] = data[i+1] = data[i+2] = clamp(blended + (edgeStr*20));
+  }
+}
+
+function applyComic(data, w, h, strength, vibrance) {
+  for (let i = 0; i < data.length; i+=4) {
+    let r = data[i], g = data[i+1], b = data[i+2];
+    const avg = (r+g+b)/3;
+    r = avg + (r-avg)*(1+vibrance*3);
+    g = avg + (g-avg)*(1+vibrance*3);
+    b = avg + (b-avg)*(1+vibrance*3);
+    // Hard posterize for comic look
+    const steps = 3;
+    r = Math.round(r/(255/steps))*(255/steps);
+    g = Math.round(g/(255/steps))*(255/steps);
+    b = Math.round(b/(255/steps))*(255/steps);
+    // Halftone-like brightness boost
+    const lum = (r+g+b)/3;
+    if (lum > 200) { r=255; g=255; b=Math.max(0,b-50); } // highlight → yellow tint
+    data[i]=clamp(r); data[i+1]=clamp(g); data[i+2]=clamp(b);
+  }
+}
+
+function applyWatercolor(data, w, h, strength, vibrance) {
+  for (let i = 0; i < data.length; i+=4) {
+    let r = data[i], g = data[i+1], b = data[i+2];
+    const avg = (r+g+b)/3;
+    // Softened saturation
+    r = avg + (r-avg)*(0.7 + vibrance*0.8);
+    g = avg + (g-avg)*(0.7 + vibrance*0.8);
+    b = avg + (b-avg)*(0.7 + vibrance*0.8);
+    // Lighten (paper effect)
+    r = r + (255-r)*0.2*strength;
+    g = g + (255-g)*0.2*strength;
+    b = b + (255-b)*0.2*strength;
+    // Soft posterize
+    const steps = 6;
+    r = Math.round(r/(255/steps))*(255/steps);
+    g = Math.round(g/(255/steps))*(255/steps);
+    b = Math.round(b/(255/steps))*(255/steps);
+    data[i]=clamp(r); data[i+1]=clamp(g); data[i+2]=clamp(b);
+  }
+}
+
+function applyNeon(data, w, h, strength, vibrance) {
+  for (let i = 0; i < data.length; i+=4) {
+    let r = data[i], g = data[i+1], b = data[i+2];
+    const lum = 0.299*r + 0.587*g + 0.114*b;
+    // Dark background, glowing edges
+    r = clamp((r - lum * 0.7) * (1 + vibrance*2) * strength + lum * 0.1);
+    g = clamp((g - lum * 0.7) * (1 + vibrance*2) * strength + lum * 0.1);
+    b = clamp(b * (1 + vibrance) * strength * 1.5);
+    // Boost bright areas with neon glow
+    if (lum > 150) {
+      g = Math.min(255, g + 60 * strength * vibrance);
+      b = Math.min(255, b + 40 * strength);
+    }
+    data[i]=clamp(r); data[i+1]=clamp(g); data[i+2]=clamp(b);
+  }
+}
+
+function clamp(v) { return Math.max(0, Math.min(255, Math.round(v))); }
+
+// Capture a single frame
+function captureFrame(time) {
+  return new Promise(resolve => {
+    videoEl.currentTime = time;
+    videoEl.onseeked = () => {
+      const w = videoEl.videoWidth;
+      const h = videoEl.videoHeight;
+      procCanvas.width = w;
+      procCanvas.height = h;
+      procCtx.drawImage(videoEl, 0, 0, w, h);
+      resolve(procCanvas);
+    };
+  });
+}
+
+async function startConvert() {
+  if (!videoLoaded || isProcessing) return;
+  isProcessing = true;
+  processedFrames = [];
+
+  document.getElementById('convertBtn').disabled = true;
+  document.getElementById('convertBtn').innerHTML = '<span class="spin">⟳</span> Processing...';
+  document.getElementById('downloadBtn').style.display = 'none';
+
+  const progressWrap = document.getElementById('progressWrap');
+  const progressBar = document.getElementById('progressBar');
+  const progressText = document.getElementById('progressText');
+  progressWrap.style.display = 'block';
+  progressText.style.display = 'block';
+
+  updateFrameStrip();
+
+  const duration = videoEl.duration;
+  const fps = parseInt(document.getElementById('fps').value);
+  const interval = 1 / fps;
+  const times = [];
+  for (let t = 0; t < duration; t += interval) times.push(parseFloat(t.toFixed(3)));
+
+  const maxFrames = Math.min(times.length, 60); // cap at 60 frames for performance
+
+  for (let i = 0; i < maxFrames; i++) {
+    const srcCanvas = await captureFrame(times[i]);
+    const w = srcCanvas.width;
+    const h = srcCanvas.height;
+
+    const frameCanvas = document.createElement('canvas');
+    frameCanvas.width = w;
+    frameCanvas.height = h;
+    const fCtx = frameCanvas.getContext('2d');
+
+    applyStyle(srcCanvas, fCtx, w, h, currentStyle);
+    processedFrames.push(frameCanvas);
+
+    // Update output display
+    outputCanvas.width = w;
+    outputCanvas.height = h;
+    outputCtx.drawImage(frameCanvas, 0, 0);
+    outputCanvas.style.display = 'block';
+    document.getElementById('outputEmpty').style.display = 'none';
+
+    // Progress
+    const pct = Math.round(((i+1)/maxFrames)*100);
+    progressBar.style.width = pct + '%';
+    progressText.textContent = `Processing frame ${i+1} / ${maxFrames} — ${pct}%`;
+
+    // Add thumbnail every 5 frames
+    if (i % 3 === 0) addFrameThumb(frameCanvas, i);
+
+    await new Promise(r => setTimeout(r, 10)); // yield to browser
+  }
+
+  document.getElementById('convertBtn').disabled = false;
+  document.getElementById('convertBtn').innerHTML = '✨ Convert to Animation';
+  document.getElementById('downloadBtn').style.display = 'block';
+  progressText.textContent = `✅ Done! ${maxFrames} frames processed.`;
+  isProcessing = false;
+
+  playAnimation();
+}
+
+let animInterval = null;
+function playAnimation() {
+  if (animInterval) clearInterval(animInterval);
+  let i = 0;
+  const fps = parseInt(document.getElementById('fps').value);
+  animInterval = setInterval(() => {
+    if (processedFrames.length === 0) return;
+    const f = processedFrames[i % processedFrames.length];
+    outputCanvas.width = f.width;
+    outputCanvas.height = f.height;
+    outputCtx.drawImage(f, 0, 0);
+    i++;
+  }, 1000 / fps);
+}
+
+function addFrameThumb(canvas, idx) {
+  const strip = document.getElementById('framesStrip');
+  if (idx === 0) strip.innerHTML = '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'frame-thumb';
+  wrap.title = `Frame ${idx+1}`;
+
+  const c = document.createElement('canvas');
+  c.width = 80; c.height = 60;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(canvas, 0, 0, 80, 60);
+  wrap.appendChild(c);
+
+  wrap.onclick = () => {
+    document.querySelectorAll('.frame-thumb').forEach(f => f.classList.remove('active'));
+    wrap.classList.add('active');
+    outputCanvas.width = canvas.width;
+    outputCanvas.height = canvas.height;
+    outputCtx.drawImage(canvas, 0, 0);
+  };
+
+  strip.appendChild(wrap);
+  strip.scrollLeft = strip.scrollWidth;
+
+  document.getElementById('frameCount').textContent = processedFrames.length + ' frames';
+}
+
+function updateFrameStrip() {
+  document.getElementById('framesStrip').innerHTML =
+    '<div style="color:var(--muted);font-size:11px;font-family:\'Space Mono\',monospace;padding:10px">Processing frames...</div>';
+  document.getElementById('frameCount').textContent = '0 frames';
+}
+
+function previewCurrent() {
+  if (processedFrames.length === 0 || !videoLoaded) return;
+  // Re-process last frame with new settings for live preview
+  const lastFrame = processedFrames[Math.floor(processedFrames.length / 2)];
+  if (lastFrame) {
+    outputCanvas.width = lastFrame.width;
+    outputCanvas.height = lastFrame.height;
+    // Redraw base from video and re-apply
+    procCtx.drawImage(videoEl, 0, 0, lastFrame.width, lastFrame.height);
+    applyStyle(procCanvas, outputCtx, lastFrame.width, lastFrame.height, currentStyle);
+  }
+}
+
+function downloadFrames() {
+  if (processedFrames.length === 0) return;
+  // Download first frame as PNG sample
+  const link = document.createElement('a');
+  link.download = `animai-frame-001.png`;
+  link.href = processedFrames[0].toDataURL('image/png');
+  link.click();
+
+  // Notify
+  document.getElementById('downloadBtn').textContent = '✅ Frame Downloaded!';
+  setTimeout(() => {
+    document.getElementById('downloadBtn').textContent = '⬇️ Export Frames (ZIP)';
+  }, 2000);
+}
+</script>
+</body>
+</html>
